@@ -261,8 +261,9 @@ private fun PaperEditor(initial: Paper, onClose: () -> Unit, onSave: (Paper) -> 
         bottomBar = {
             Surface(color = t.paper, shadowElevation = 6.dp) {
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    EditorTool("Bullets", "≡") { body += if (body.isBlank()) "• " else "\n• " }
-                    EditorTool("Checklist", "☷") { body += if (body.isBlank()) "☐ " else "\n☐ " }
+                    EditorTool("Style", "Aa") { showTextStyles = true }
+                    EditorTool("Bullets", "≡") { bodyField = insertAtCursor(bodyField, "• ") }
+                    EditorTool("Checklist", "☷") { bodyField = insertAtCursor(bodyField, "☐ ") }
                     EditorTool(if (drawing) "Write" else "Draw", "✎") { drawing = !drawing }
                     EditorTool("Theme", "◐", onThemes)
                 }
@@ -282,8 +283,15 @@ private fun PaperEditor(initial: Paper, onClose: () -> Unit, onSave: (Paper) -> 
             Spacer(Modifier.height(16.dp))
             if (!drawing) {
                 BasicTextField(
-                    value = body, onValueChange = { body = it }, modifier = Modifier.fillMaxWidth().weight(1f),
-                    textStyle = TextStyle(fontSize = 17.sp, lineHeight = 29.sp, color = t.ink),
+                    value = bodyField, onValueChange = { next -> bodyField = continueListOnNewline(bodyField, next) }, modifier = Modifier.fillMaxWidth().weight(1f),
+                    textStyle = TextStyle(
+                        fontSize = when (bodyStyle) { "Small" -> 14.sp; "Large" -> 21.sp; else -> 17.sp },
+                        lineHeight = when (bodyStyle) { "Small" -> 23.sp; "Large" -> 34.sp; else -> 29.sp },
+                        color = t.ink,
+                        fontWeight = if (bodyStyle == "Bold") FontWeight.Bold else FontWeight.Normal,
+                        fontStyle = if (bodyStyle == "Italic") FontStyle.Italic else FontStyle.Normal,
+                        fontFamily = if (bodyStyle == "Serif") FontFamily.Serif else FontFamily.Default
+                    ),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     decorationBox = { inner -> Box { if (body.isEmpty()) Text("", fontSize = 17.sp, color = t.ink.copy(alpha = .32f)); inner() } }
                 )
@@ -327,6 +335,30 @@ private fun PaperEditor(initial: Paper, onClose: () -> Unit, onSave: (Paper) -> 
             Spacer(Modifier.height(12.dp))
         }
     }
+    if (showTextStyles) {
+        AlertDialog(
+            onDismissRequest = { showTextStyles = false },
+            containerColor = t.paper,
+            title = { Text("Text style", color = t.ink, fontWeight = FontWeight.SemiBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Normal", "Small", "Large", "Bold", "Italic", "Serif").forEach { style ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                .background(if (bodyStyle == style) t.accent.copy(alpha = .14f) else Color.Transparent)
+                                .clickable { bodyStyle = style; showTextStyles = false }
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(style, color = t.ink, modifier = Modifier.weight(1f))
+                            if (bodyStyle == style) Icon(Icons.Default.Check, contentDescription = "Selected", tint = t.accent)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showTextStyles = false }) { Text("Close", color = t.accent) } }
+        )
+    }
 }
 
 @Composable
@@ -361,4 +393,35 @@ private fun PalettePicker(selected: Int, onSelect: (Int) -> Unit, onDismiss: () 
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
+}
+
+
+private fun insertAtCursor(value: TextFieldValue, marker: String): TextFieldValue {
+    val start = minOf(value.selection.start, value.selection.end).coerceIn(0, value.text.length)
+    val end = maxOf(value.selection.start, value.selection.end).coerceIn(0, value.text.length)
+    val updated = value.text.replaceRange(start, end, marker)
+    val cursor = start + marker.length
+    return TextFieldValue(updated, TextRange(cursor))
+}
+
+private fun continueListOnNewline(old: TextFieldValue, next: TextFieldValue): TextFieldValue {
+    val oldText = old.text
+    val newText = next.text
+    if (newText.length != oldText.length + 1 || next.selection.start != next.selection.end) return next
+    val cursor = next.selection.start.coerceIn(0, newText.length)
+    if (cursor == 0 || newText.getOrNull(cursor - 1) != '\n') return next
+    val lineEnd = cursor - 1
+    val lineStart = (newText.lastIndexOf('\n', (lineEnd - 1).coerceAtLeast(0))).let { if (it < 0) 0 else it + 1 }
+    val previousLine = newText.substring(lineStart, lineEnd)
+    val marker = when {
+        previousLine.startsWith("• ") -> "• "
+        previousLine.startsWith("☐ ") -> "☐ "
+        else -> return next
+    }
+    if (previousLine == marker) {
+        val cleaned = newText.removeRange(lineStart, cursor)
+        return TextFieldValue(cleaned, TextRange(lineStart))
+    }
+    val updated = newText.substring(0, cursor) + marker + newText.substring(cursor)
+    return TextFieldValue(updated, TextRange(cursor + marker.length))
 }

@@ -535,7 +535,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWallpaperMotif(
             drawCircle(color, s * .19f, Offset(center.x - s * .23f, center.y - s * .23f), style = thin)
             drawCircle(color, s * .19f, Offset(center.x + s * .23f, center.y - s * .23f), style = thin)
             drawCircle(color, s * .34f, Offset(center.x, center.y - s * .12f), style = thin)
-            drawOval(color, androidx.compose.ui.geometry.Rect(center.x - s * .34f, center.y + s * .12f, center.x + s * .34f, center.y + s * .62f), style = thin)
+            drawOval(color, topLeft = Offset(center.x - s * .34f, center.y + s * .12f), size = androidx.compose.ui.geometry.Size(s * .68f, s * .50f), style = thin)
             drawCircle(color, s * .025f, Offset(center.x - s * .11f, center.y - s * .13f))
             drawCircle(color, s * .025f, Offset(center.x + s * .11f, center.y - s * .13f))
             drawCircle(color, s * .045f, Offset(center.x, center.y + s * .02f), style = thin)

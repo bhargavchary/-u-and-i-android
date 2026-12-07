@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -79,12 +81,14 @@ private val brushColors = listOf(
     Color(0xFF4F8A64), Color(0xFF397DAB), Color(0xFF7656A5), Color(0xFFB85E91),
     Color(0xFFFFFFFF)
 )
-private data class Paper(val id: String, val title: String, val body: String, val palette: Int, val updated: Long = System.currentTimeMillis())
+private data class Paper(val id: String, val title: String, val body: String, val palette: Int, val updated: Long = System.currentTimeMillis(), val drawing: String = "[]")
 private data class InkStroke(val points: List<Offset>, val color: Color, val width: Float = 5f)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val savedPalette = getSharedPreferences("uandi", Context.MODE_PRIVATE).getInt("palette", 0)
+        runCatching { updateLauncherIcon(this, savedPalette) }
         setContent { UAndIApp(this) }
     }
 }
@@ -95,26 +99,24 @@ private fun loadPapers(context: Context): List<Paper> {
         val arr = JSONArray(raw)
         (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
-            Paper(o.getString("id"), o.optString("title"), o.optString("body"), o.optInt("palette", o.optInt("theme", 0)), o.optLong("updated"))
+            Paper(o.getString("id"), o.optString("title"), o.optString("body"), o.optInt("palette", o.optInt("theme", 0)), o.optLong("updated"), o.optString("drawing", "[]"))
         }
     } catch (_: Exception) { emptyList() }
 }
 
 private fun savePapers(context: Context, papers: List<Paper>) {
     val arr = JSONArray()
-    papers.forEach { p -> arr.put(JSONObject().put("id", p.id).put("title", p.title).put("body", p.body).put("palette", p.palette).put("updated", p.updated)) }
+    papers.forEach { p -> arr.put(JSONObject().put("id", p.id).put("title", p.title).put("body", p.body).put("palette", p.palette).put("updated", p.updated).put("drawing", p.drawing)) }
     context.getSharedPreferences("uandi", Context.MODE_PRIVATE).edit().putString("papers", arr.toString()).apply()
 }
 
 private fun updateLauncherIcon(context: Context, palette: Int) {
     val aliases = listOf("IconRose", "IconSand", "IconSage", "IconLilac", "IconSky", "IconInk")
+    val safeIndex = palette.coerceIn(aliases.indices)
     val pm = context.packageManager
+    pm.setComponentEnabledSetting(ComponentName(context, "${context.packageName}.${aliases[safeIndex]}"), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
     aliases.forEachIndexed { index, name ->
-        pm.setComponentEnabledSetting(
-            ComponentName(context, "${context.packageName}.$name"),
-            if (index == palette) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            PackageManager.DONT_KILL_APP
-        )
+        if (index != safeIndex) pm.setComponentEnabledSetting(ComponentName(context, "${context.packageName}.$name"), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
     }
 }
 
@@ -238,8 +240,9 @@ private fun PaperEditor(initial: Paper, onClose: () -> Unit, onSave: (Paper) -> 
     var bodyStyle by remember(initial.id) { mutableStateOf("Normal") }
     var paletteIndex by remember(initial.id, initial.palette) { mutableIntStateOf(initial.palette.coerceIn(palettes.indices)) }
     var drawing by remember { mutableStateOf(false) }
-    var strokes by remember { mutableStateOf(listOf<InkStroke>()) }
+    var strokes by remember(initial.id) { mutableStateOf(parseStrokes(initial.drawing)) }
     var currentPoints by remember { mutableStateOf(listOf<Offset>()) }
+    var canvasWidth by remember { mutableFloatStateOf(1f) }
     var brushColor by remember { mutableStateOf(brushColors[0]) }
     var brushWidth by remember { mutableFloatStateOf(5f) }
     val t = palettes[paletteIndex]
@@ -252,7 +255,7 @@ private fun PaperEditor(initial: Paper, onClose: () -> Unit, onSave: (Paper) -> 
                 IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = t.ink) }
                 Text("PAPER", fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, color = t.ink.copy(alpha = .55f), modifier = Modifier.weight(1f))
                 IconButton(onClick = onThemes) { Icon(Icons.Default.Palette, contentDescription = "Paper appearance", tint = t.accent) }
-                TextButton(onClick = { onSave(initial.copy(title = title.trim(), body = body, palette = paletteIndex, updated = System.currentTimeMillis())) }) {
+                TextButton(onClick = { onSave(initial.copy(title = title.trim(), body = body, palette = paletteIndex, updated = System.currentTimeMillis(), drawing = strokesToJson(strokes))) }) {
                     Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(4.dp)); Text("Save", color = t.accent)
                 }
@@ -313,17 +316,21 @@ private fun PaperEditor(initial: Paper, onClose: () -> Unit, onSave: (Paper) -> 
                 }
                 Canvas(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(12.dp))
                     .background(Color.White.copy(alpha = .75f))
-                    .pointerInput(drawing, brushColor, brushWidth) {
+                    .onSizeChanged { canvasWidth = it.width.toFloat().coerceAtLeast(1f) }
+                    .pointerInput(drawing, brushColor, brushWidth, canvasWidth) {
                         detectDragGestures(
-                            onDragStart = { currentPoints = listOf(it) },
-                            onDrag = { change, _ -> currentPoints = currentPoints + change.position },
-                            onDragEnd = { if (currentPoints.isNotEmpty()) strokes = strokes + InkStroke(currentPoints, brushColor, brushWidth); currentPoints = emptyList() }
+                            onDragStart = { currentPoints = listOf(Offset(it.x / size.width.coerceAtLeast(1), it.y / size.height.coerceAtLeast(1))) },
+                            onDrag = { change, _ -> currentPoints = currentPoints + Offset(change.position.x / size.width.coerceAtLeast(1), change.position.y / size.height.coerceAtLeast(1)) },
+                            onDragEnd = { if (currentPoints.isNotEmpty()) strokes = strokes + InkStroke(currentPoints, brushColor, brushWidth / canvasWidth); currentPoints = emptyList() }
                         )
                     }) {
-                    (strokes + listOfNotNull(if (currentPoints.isNotEmpty()) InkStroke(currentPoints, brushColor, brushWidth) else null)).forEach { stroke ->
+                    (strokes + listOfNotNull(if (currentPoints.isNotEmpty()) InkStroke(currentPoints, brushColor, brushWidth / canvasWidth) else null)).forEach { stroke ->
                         if (stroke.points.size > 1) {
-                            val path = Path().apply { moveTo(stroke.points.first().x, stroke.points.first().y); stroke.points.drop(1).forEach { lineTo(it.x, it.y) } }
-                            drawPath(path, stroke.color, style = Stroke(width = stroke.width, cap = StrokeCap.Round))
+                            val path = Path().apply {
+                                moveTo(stroke.points.first().x * size.width, stroke.points.first().y * size.height)
+                                stroke.points.drop(1).forEach { lineTo(it.x * size.width, it.y * size.height) }
+                            }
+                            drawPath(path, stroke.color, style = Stroke(width = stroke.width * size.width, cap = StrokeCap.Round))
                         }
                     }
                 }
@@ -425,3 +432,27 @@ private fun continueListOnNewline(old: TextFieldValue, next: TextFieldValue): Te
     val updated = newText.substring(0, cursor) + marker + newText.substring(cursor)
     return TextFieldValue(updated, TextRange(cursor + marker.length))
 }
+
+
+private fun strokesToJson(strokes: List<InkStroke>): String {
+    val array = JSONArray()
+    strokes.forEach { stroke ->
+        val points = JSONArray()
+        stroke.points.forEach { point -> points.put(JSONObject().put("x", point.x).put("y", point.y)) }
+        array.put(JSONObject().put("points", points).put("color", stroke.color.toArgb()).put("width", stroke.width))
+    }
+    return array.toString()
+}
+
+private fun parseStrokes(raw: String): List<InkStroke> = runCatching {
+    val array = JSONArray(raw)
+    (0 until array.length()).map { index ->
+        val item = array.getJSONObject(index)
+        val pointsJson = item.getJSONArray("points")
+        val points = (0 until pointsJson.length()).map { pointIndex ->
+            val point = pointsJson.getJSONObject(pointIndex)
+            Offset(point.getDouble("x").toFloat(), point.getDouble("y").toFloat())
+        }
+        InkStroke(points, Color(item.getInt("color")), item.optDouble("width", 0.014).toFloat())
+    }
+}.getOrDefault(emptyList())

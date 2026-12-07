@@ -127,7 +127,7 @@ private fun UAndIApp(context: Context) {
             )
         }
         if (showThemes) {
-            ThemePicker(selected = selectedTheme, onSelect = { selectedTheme = it; showThemes = false }, onDismiss = { showThemes = false })
+            ThemePicker(selected = selectedTheme, onSelect = { selectedTheme = it; if (editing != null) editing = editing!!.copy(theme = it); showThemes = false }, onDismiss = { showThemes = false })
         }
     }
 }
@@ -206,7 +206,7 @@ private fun HomeScreen(
 private fun PaperEditor(initial: Paper, onClose: () -> Unit, onSave: (Paper) -> Unit, onThemes: () -> Unit) {
     var title by remember(initial.id) { mutableStateOf(initial.title) }
     var body by remember(initial.id) { mutableStateOf(initial.body) }
-    var themeIndex by remember(initial.id) { mutableIntStateOf(initial.theme.coerceIn(paperThemes.indices)) }
+    var themeIndex by remember(initial.id, initial.theme) { mutableIntStateOf(initial.theme.coerceIn(paperThemes.indices)) }
     var drawing by remember { mutableStateOf(false) }
     var strokes by remember { mutableStateOf(listOf<InkStroke>()) }
     var currentPoints by remember { mutableStateOf(listOf<Offset>()) }

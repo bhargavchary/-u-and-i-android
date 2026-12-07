@@ -1,5 +1,11 @@
 # U & I — Android prototype
 
-A private two-person shared paper and scrapbook concept for Android.
+A two-person shared-paper concept for Android. The current first milestone is a small Compose UI prototype with sample papers and an in-memory create-paper flow.
 
-The initial source scaffold is packaged in `UAndI-Android-Starter.zip`. The GitHub Actions workflow extracts it and runs the Android debug build. This is an early UI/widget prototype; Firebase sync, durable local storage, and production collaboration are not implemented yet.
+## Build
+
+GitHub Actions runs `gradle :app:assembleDebug` on pushes to `main` and uploads the installable debug APK as the `u-and-i-debug-apk` workflow artifact.
+
+## Current limitations
+
+This is an early prototype, not the complete product. Papers are currently held in memory and reset when the app process is recreated. Firebase authentication/synchronisation, persistent local storage, collaborative editing, drawing/photo/list editors, and the home-screen widgets are still to be implemented.

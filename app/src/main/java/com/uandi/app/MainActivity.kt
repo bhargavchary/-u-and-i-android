@@ -193,7 +193,9 @@ private fun HomeScreen(papers: List<Paper>, paletteIndex: Int, onNew: () -> Unit
                 }
                 IconButton(onClick = onThemes) { Icon(Icons.Default.Palette, contentDescription = "Appearance", tint = t.accent) }
             }
-            Spacer(Modifier.height(34.dp))
+            Spacer(Modifier.height(10.dp))
+            HomeDoodles(t = t)
+            Spacer(Modifier.height(22.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("PAPERS", fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, color = t.ink.copy(alpha = .55f))
                 Spacer(Modifier.weight(1f))
@@ -211,17 +213,31 @@ private fun HomeScreen(papers: List<Paper>, paletteIndex: Int, onNew: () -> Unit
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 100.dp)) {
                     items(papers, key = { it.id }) { paper ->
                         val pt = palettes[paper.palette.coerceIn(palettes.indices)]
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(pt.paper)
-                            .clickable { onOpen(paper) }.padding(18.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(paper.title.ifBlank { "Untitled" }, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = pt.ink, modifier = Modifier.weight(1f))
-                                IconButton(onClick = { onDelete(paper) }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Delete paper", tint = pt.ink.copy(alpha = .55f), modifier = Modifier.size(18.dp))
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp).clickable { onOpen(paper) }) {
+                            Box(Modifier.fillMaxWidth().padding(top = 5.dp, start = 3.dp).heightIn(min = 118.dp)
+                                .clip(RoundedCornerShape(5.dp)).background(pt.ink.copy(alpha = .10f)))
+                            Column(Modifier.fillMaxWidth().padding(end = 3.dp).clip(RoundedCornerShape(5.dp))
+                                .background(pt.paper).border(1.dp, pt.ink.copy(alpha = .08f), RoundedCornerShape(5.dp))
+                                .padding(start = 17.dp, end = 13.dp, top = 14.dp, bottom = 16.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("PAPER  /  ${paper.updated.let { java.text.SimpleDateFormat("dd MMM", java.util.Locale.getDefault()).format(java.util.Date(it)) }}",
+                                        fontSize = 9.sp, letterSpacing = 1.4.sp, color = pt.accent, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    IconButton(onClick = { onDelete(paper) }, modifier = Modifier.size(28.dp)) {
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = "Delete paper", tint = pt.ink.copy(alpha = .48f), modifier = Modifier.size(17.dp))
+                                    }
                                 }
-                            }
-                            if (paper.body.isNotBlank()) {
-                                Spacer(Modifier.height(7.dp))
-                                Text(paper.body, fontSize = 14.sp, lineHeight = 21.sp, color = pt.ink.copy(alpha = .82f), maxLines = 4)
+                                Spacer(Modifier.height(5.dp))
+                                Text(paper.title.ifBlank { "Untitled paper" }, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = pt.ink, maxLines = 1)
+                                if (paper.body.isNotBlank()) {
+                                    Spacer(Modifier.height(7.dp))
+                                    Text(paper.body, fontSize = 13.sp, lineHeight = 19.sp, color = pt.ink.copy(alpha = .76f), maxLines = 3)
+                                } else if (paper.drawing != "[]") {
+                                    Text("A page with a drawing", fontSize = 12.sp, color = pt.ink.copy(alpha = .55f))
+                                }
+                                if (paper.drawing != "[]") {
+                                    Spacer(Modifier.height(7.dp))
+                                    Text("DRAWING INCLUDED", fontSize = 8.sp, letterSpacing = 1.2.sp, color = pt.accent, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
@@ -456,3 +472,33 @@ private fun parseStrokes(raw: String): List<InkStroke> = runCatching {
         InkStroke(points, Color(item.getInt("color")), item.optDouble("width", 0.014).toFloat())
     }
 }.getOrDefault(emptyList())
+
+
+@Composable
+private fun HomeDoodles(t: PaletteTheme) {
+    Canvas(Modifier.fillMaxWidth().height(104.dp)) {
+        val color = t.accent.copy(alpha = .48f)
+        val thin = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
+        val cx = size.width * .78f
+        val cy = size.height * .48f
+        drawCircle(color, radius = 27.dp.toPx(), center = Offset(cx, cy), style = thin)
+        drawCircle(color.copy(alpha = .35f), radius = 36.dp.toPx(), center = Offset(cx, cy), style = Stroke(width = 1.dp.toPx()))
+        val orbit = Path().apply {
+            moveTo(cx - 58.dp.toPx(), cy + 26.dp.toPx())
+            cubicTo(cx - 22.dp.toPx(), cy - 58.dp.toPx(), cx + 36.dp.toPx(), cy + 64.dp.toPx(), cx + 68.dp.toPx(), cy - 18.dp.toPx())
+        }
+        drawPath(orbit, color, style = thin)
+        val sprig = Path().apply {
+            moveTo(size.width * .16f, size.height * .78f)
+            cubicTo(size.width * .22f, size.height * .55f, size.width * .27f, size.height * .38f, size.width * .36f, size.height * .18f)
+            moveTo(size.width * .25f, size.height * .55f)
+            cubicTo(size.width * .12f, size.height * .48f, size.width * .12f, size.height * .35f, size.width * .20f, size.height * .34f)
+            moveTo(size.width * .29f, size.height * .42f)
+            cubicTo(size.width * .42f, size.height * .42f, size.width * .44f, size.height * .30f, size.width * .36f, size.height * .25f)
+        }
+        drawPath(sprig, color, style = thin)
+        drawCircle(color, radius = 2.2.dp.toPx(), center = Offset(size.width * .53f, size.height * .25f))
+        drawCircle(color, radius = 1.5.dp.toPx(), center = Offset(size.width * .58f, size.height * .68f))
+        drawLine(color, Offset(size.width * .05f, size.height * .9f), Offset(size.width * .46f, size.height * .9f), strokeWidth = 1.dp.toPx())
+    }
+}

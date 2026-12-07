@@ -111,6 +111,7 @@ private fun UAndIApp(context: Context) {
     val prefs = remember { context.getSharedPreferences("uandi", Context.MODE_PRIVATE) }
     var papers by remember { mutableStateOf(loadPapers(context)) }
     var editing by remember { mutableStateOf<Paper?>(null) }
+    var viewing by remember { mutableStateOf<Paper?>(null) }
     var showThemes by remember { mutableStateOf(false) }
     var selectedPalette by remember { mutableIntStateOf(prefs.getInt("palette", 0).coerceIn(palettes.indices)) }
     val haptics = LocalHapticFeedback.current
@@ -120,8 +121,8 @@ private fun UAndIApp(context: Context) {
         background = palette.background, surface = palette.background,
         onSurface = palette.ink, secondary = palette.accent
     )) {
-        AnimatedContent(targetState = editing != null, transitionSpec = { androidx.compose.animation.fadeIn(spring()) togetherWith androidx.compose.animation.fadeOut(spring()) }, label = "screen") { isEditing ->
-            if (isEditing && editing != null) {
+        AnimatedContent(targetState = editing?.id ?: viewing?.id ?: "home", transitionSpec = { androidx.compose.animation.fadeIn(spring()) togetherWith androidx.compose.animation.fadeOut(spring()) }, label = "screen") { screen ->
+            if (editing != null) {
                 PaperEditor(
                     initial = editing!!,
                     onClose = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); editing = null },
@@ -130,16 +131,24 @@ private fun UAndIApp(context: Context) {
                         papers = updated
                         savePapers(context, updated)
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        viewing = paper
                         editing = null
                     },
                     onThemes = { showThemes = true }
+                )
+            } else if (viewing != null) {
+                PaperViewer(
+                    paper = viewing!!,
+                    paletteIndex = selectedPalette,
+                    onBack = { viewing = null },
+                    onEdit = { editing = viewing; viewing = null }
                 )
             } else {
                 HomeScreen(
                     papers = papers,
                     paletteIndex = selectedPalette,
                     onNew = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); editing = Paper(UUID.randomUUID().toString(), "", "", selectedPalette) },
-                    onOpen = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); editing = it },
+                    onOpen = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); viewing = it },
                     onThemes = { showThemes = true },
                     onDelete = { p -> val updated = papers.filterNot { it.id == p.id }; papers = updated; savePapers(context, updated); haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
                 )
@@ -229,6 +238,50 @@ private fun HomeScreen(papers: List<Paper>, paletteIndex: Int, onNew: () -> Unit
                 }
             }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun PaperViewer(paper: Paper, paletteIndex: Int, onBack: () -> Unit, onEdit: () -> Unit) {
+    val theme = palettes[paletteIndex.coerceIn(palettes.indices)]
+    val paperTheme = palettes[paper.palette.coerceIn(palettes.indices)]
+    val strokes = remember(paper.id, paper.drawing) { parseStrokes(paper.drawing) }
+    Scaffold(
+        containerColor = paperTheme.paper,
+        topBar = {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = paperTheme.ink) }
+                Text("PAPER", fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, color = paperTheme.ink.copy(alpha = .55f), modifier = Modifier.weight(1f))
+                TextButton(onClick = onEdit) { Text("Edit", color = theme.accent) }
+            }
+        }
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 22.dp)) {
+            Spacer(Modifier.height(18.dp))
+            Text(paper.title.ifBlank { "Untitled paper" }, fontSize = 27.sp, fontWeight = FontWeight.SemiBold, color = paperTheme.ink, lineHeight = 34.sp)
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(paperTheme.accent.copy(alpha = .28f)))
+            Spacer(Modifier.height(16.dp))
+            if (paper.body.isNotBlank()) {
+                Text(paper.body, modifier = Modifier.fillMaxWidth(), fontSize = 17.sp, lineHeight = 29.sp, color = paperTheme.ink)
+            }
+            if (strokes.isNotEmpty()) {
+                if (paper.body.isNotBlank()) Spacer(Modifier.height(18.dp))
+                Canvas(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(min = 220.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = .75f))) {
+                    strokes.forEach { stroke ->
+                        if (stroke.points.size > 1) {
+                            val path = Path().apply {
+                                moveTo(stroke.points.first().x * size.width, stroke.points.first().y * size.height)
+                                stroke.points.drop(1).forEach { lineTo(it.x * size.width, it.y * size.height) }
+                            }
+                            drawPath(path, stroke.color, style = Stroke(width = stroke.width * size.width, cap = StrokeCap.Round))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }

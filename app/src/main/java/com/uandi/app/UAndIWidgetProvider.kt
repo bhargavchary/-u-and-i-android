@@ -9,7 +9,7 @@ import android.content.Intent
 import android.widget.RemoteViews
 import org.json.JSONArray
 
-class UAndIWidgetProvider : AppWidgetProvider() {
+open class UAndIWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { id -> updateOne(context, manager, id, this::class.java) }
     }

@@ -469,7 +469,14 @@ private fun parseStrokes(raw: String): List<InkStroke> = runCatching {
             val point = pointsJson.getJSONObject(pointIndex)
             Offset(point.getDouble("x").toFloat(), point.getDouble("y").toFloat())
         }
-        InkStroke(points, Color(item.getInt("color")), item.optDouble("width", 0.014).toFloat())
+        val argb = item.getInt("color")
+        val color = Color(
+            android.graphics.Color.red(argb) / 255f,
+            android.graphics.Color.green(argb) / 255f,
+            android.graphics.Color.blue(argb) / 255f,
+            android.graphics.Color.alpha(argb) / 255f
+        )
+        InkStroke(points, color, item.optDouble("width", 0.014).toFloat())
     }
 }.getOrDefault(emptyList())
 

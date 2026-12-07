@@ -1,8 +1,6 @@
 package com.uandi.app
 
-import android.content.ComponentName
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -87,8 +85,6 @@ private data class InkStroke(val points: List<Offset>, val color: Color, val wid
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val savedPalette = getSharedPreferences("uandi", Context.MODE_PRIVATE).getInt("palette", 0)
-        runCatching { updateLauncherIcon(this, savedPalette) }
         setContent { UAndIApp(this) }
     }
 }
@@ -108,16 +104,6 @@ private fun savePapers(context: Context, papers: List<Paper>) {
     val arr = JSONArray()
     papers.forEach { p -> arr.put(JSONObject().put("id", p.id).put("title", p.title).put("body", p.body).put("palette", p.palette).put("updated", p.updated).put("drawing", p.drawing)) }
     context.getSharedPreferences("uandi", Context.MODE_PRIVATE).edit().putString("papers", arr.toString()).apply()
-}
-
-private fun updateLauncherIcon(context: Context, palette: Int) {
-    val aliases = listOf("IconRose", "IconSand", "IconSage", "IconLilac", "IconSky", "IconInk")
-    val safeIndex = palette.coerceIn(aliases.indices)
-    val pm = context.packageManager
-    pm.setComponentEnabledSetting(ComponentName(context, "${context.packageName}.${aliases[safeIndex]}"), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
-    aliases.forEachIndexed { index, name ->
-        if (index != safeIndex) pm.setComponentEnabledSetting(ComponentName(context, "${context.packageName}.$name"), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
-    }
 }
 
 @Composable
@@ -163,7 +149,6 @@ private fun UAndIApp(context: Context) {
             PalettePicker(selected = selectedPalette, onSelect = { index ->
                 selectedPalette = index
                 prefs.edit().putInt("palette", index).apply()
-                updateLauncherIcon(context, index)
                 if (editing != null) editing = editing!!.copy(palette = index)
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 showThemes = false
@@ -184,7 +169,9 @@ private fun HomeScreen(papers: List<Paper>, paletteIndex: Int, onNew: () -> Unit
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 22.dp)) {
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            Canvas(Modifier.fillMaxSize()) { drawWallpaper(t) }
+            Column(Modifier.fillMaxSize().padding(horizontal = 22.dp)) {
             Spacer(Modifier.height(28.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -193,9 +180,7 @@ private fun HomeScreen(papers: List<Paper>, paletteIndex: Int, onNew: () -> Unit
                 }
                 IconButton(onClick = onThemes) { Icon(Icons.Default.Palette, contentDescription = "Appearance", tint = t.accent) }
             }
-            Spacer(Modifier.height(10.dp))
-            HomeDoodles(t = t)
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(24.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("PAPERS", fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, color = t.ink.copy(alpha = .55f))
                 Spacer(Modifier.weight(1f))
@@ -242,6 +227,7 @@ private fun HomeScreen(papers: List<Paper>, paletteIndex: Int, onNew: () -> Unit
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -507,5 +493,115 @@ private fun HomeDoodles(t: PaletteTheme) {
         drawCircle(color, radius = 2.2.dp.toPx(), center = Offset(size.width * .53f, size.height * .25f))
         drawCircle(color, radius = 1.5.dp.toPx(), center = Offset(size.width * .58f, size.height * .68f))
         drawLine(color, Offset(size.width * .05f, size.height * .9f), Offset(size.width * .46f, size.height * .9f), strokeWidth = 1.dp.toPx())
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWallpaper(t: PaletteTheme) {
+    val unit = 76.dp.toPx()
+    val motifColor = t.accent.copy(alpha = if (t.name == "Ink") 0.20f else 0.16f)
+    val rows = (size.height / unit).toInt() + 2
+    val cols = (size.width / unit).toInt() + 2
+    for (row in 0 until rows) for (col in 0 until cols) {
+        val x = col * unit + if (row % 2 == 0) 0f else unit * 0.48f
+        val y = row * unit
+        val variant = (row * 7 + col * 3) % 4
+        drawWallpaperMotif(t.name, Offset(x, y), unit * (if (variant == 0) 0.46f else 0.38f), motifColor, variant, t.background)
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWallpaperMotif(theme: String, center: Offset, s: Float, color: Color, variant: Int, background: Color) {
+    val thin = Stroke(width = (s * 0.045f).coerceAtLeast(1.1f), cap = StrokeCap.Round)
+    fun line(path: Path) { drawPath(path, color, style = thin) }
+    when (theme) {
+        "Rose" -> {
+            val berry = Path().apply {
+                moveTo(center.x, center.y + s * .48f)
+                cubicTo(center.x - s * .12f, center.y + s * .28f, center.x - s * .52f, center.y - s * .05f, center.x - s * .32f, center.y - s * .36f)
+                cubicTo(center.x - s * .18f, center.y - s * .56f, center.x + s * .12f, center.y - s * .49f, center.x, center.y - s * .20f)
+                cubicTo(center.x + s * .12f, center.y - s * .49f, center.x + s * .46f, center.y - s * .50f, center.x + s * .42f, center.y - s * .16f)
+                cubicTo(center.x + s * .39f, center.y + s * .12f, center.x + s * .12f, center.y + s * .36f, center.x, center.y + s * .48f)
+            }
+            line(berry)
+            val leaves = Path().apply {
+                moveTo(center.x, center.y - s * .23f)
+                cubicTo(center.x - s * .40f, center.y - s * .62f, center.x - s * .52f, center.y - s * .38f, center.x - s * .12f, center.y - s * .23f)
+                moveTo(center.x, center.y - s * .23f)
+                cubicTo(center.x + s * .30f, center.y - s * .62f, center.x + s * .53f, center.y - s * .44f, center.x + s * .12f, center.y - s * .20f)
+            }
+            line(leaves)
+            for (i in 0..4) drawCircle(color, s * .025f, Offset(center.x + (i - 2) * s * .09f, center.y + (if (i % 2 == 0) 0.02f else .16f) * s))
+        }
+        "Sand" -> {
+            drawCircle(color, s * .19f, Offset(center.x - s * .23f, center.y - s * .23f), style = thin)
+            drawCircle(color, s * .19f, Offset(center.x + s * .23f, center.y - s * .23f), style = thin)
+            drawCircle(color, s * .34f, Offset(center.x, center.y - s * .12f), style = thin)
+            drawOval(color, androidx.compose.ui.geometry.Rect(center.x - s * .34f, center.y + s * .12f, center.x + s * .34f, center.y + s * .62f), style = thin)
+            drawCircle(color, s * .025f, Offset(center.x - s * .11f, center.y - s * .13f))
+            drawCircle(color, s * .025f, Offset(center.x + s * .11f, center.y - s * .13f))
+            drawCircle(color, s * .045f, Offset(center.x, center.y + s * .02f), style = thin)
+            val bow = Path().apply {
+                moveTo(center.x, center.y - s * .50f)
+                cubicTo(center.x - s * .26f, center.y - s * .72f, center.x - s * .42f, center.y - s * .48f, center.x, center.y - s * .43f)
+                cubicTo(center.x + s * .42f, center.y - s * .48f, center.x + s * .26f, center.y - s * .72f, center.x, center.y - s * .50f)
+            }
+            line(bow)
+        }
+        "Sage" -> {
+            val tree = Path().apply {
+                moveTo(center.x, center.y - s * .55f)
+                lineTo(center.x - s * .42f, center.y - s * .02f)
+                lineTo(center.x - s * .20f, center.y - s * .02f)
+                lineTo(center.x - s * .50f, center.y + s * .34f)
+                lineTo(center.x - s * .16f, center.y + s * .34f)
+                lineTo(center.x - s * .16f, center.y + s * .55f)
+                lineTo(center.x + s * .16f, center.y + s * .55f)
+                lineTo(center.x + s * .16f, center.y + s * .34f)
+                lineTo(center.x + s * .50f, center.y + s * .34f)
+                lineTo(center.x + s * .20f, center.y - s * .02f)
+                lineTo(center.x + s * .42f, center.y - s * .02f)
+                close()
+            }
+            line(tree)
+            listOf(-.20f, .08f, .31f).forEachIndexed { i, yy -> drawCircle(color, s * .055f, Offset(center.x + (if (i % 2 == 0) -.12f else .13f) * s, center.y + yy * s), style = thin) }
+            drawCircle(color, s * .07f, Offset(center.x, center.y - s * .55f), style = thin)
+        }
+        "Lilac" -> {
+            for (i in 0..5) {
+                val a = (i * 60f + variant * 13f) * Math.PI.toFloat() / 180f
+                drawCircle(color, s * .19f, Offset(center.x + kotlin.math.cos(a) * s * .25f, center.y + kotlin.math.sin(a) * s * .25f), style = thin)
+            }
+            drawCircle(color, s * .10f, center, style = thin)
+            val stem = Path().apply {
+                moveTo(center.x, center.y + s * .34f)
+                cubicTo(center.x - s * .08f, center.y + s * .55f, center.x + s * .08f, center.y + s * .64f, center.x + s * .02f, center.y + s * .72f)
+                moveTo(center.x, center.y + s * .50f)
+                cubicTo(center.x - s * .35f, center.y + s * .32f, center.x - s * .42f, center.y + s * .52f, center.x - s * .15f, center.y + s * .57f)
+            }
+            line(stem)
+        }
+        "Sky" -> {
+            val cloud = Path().apply {
+                moveTo(center.x - s * .48f, center.y + s * .16f)
+                cubicTo(center.x - s * .60f, center.y - s * .08f, center.x - s * .36f, center.y - s * .22f, center.x - s * .22f, center.y - s * .12f)
+                cubicTo(center.x - s * .12f, center.y - s * .52f, center.x + s * .34f, center.y - s * .48f, center.x + s * .34f, center.y - s * .10f)
+                cubicTo(center.x + s * .62f, center.y - s * .10f, center.x + s * .60f, center.y + s * .20f, center.x + s * .34f, center.y + s * .20f)
+                lineTo(center.x - s * .48f, center.y + s * .20f)
+            }
+            line(cloud)
+            drawLine(color, Offset(center.x - s * .22f, center.y + s * .42f), Offset(center.x - s * .28f, center.y + s * .55f), strokeWidth = thin.width, cap = StrokeCap.Round)
+            drawLine(color, Offset(center.x + s * .08f, center.y + s * .42f), Offset(center.x + s * .02f, center.y + s * .55f), strokeWidth = thin.width, cap = StrokeCap.Round)
+            drawLine(color, Offset(center.x + s * .38f, center.y + s * .42f), Offset(center.x + s * .32f, center.y + s * .55f), strokeWidth = thin.width, cap = StrokeCap.Round)
+        }
+        else -> {
+            drawCircle(color, s * .40f, center, style = thin)
+            drawCircle(background, s * .34f, Offset(center.x + s * .18f, center.y - s * .17f))
+            for (i in 0..3) {
+                val a = (i * 90f + 45f) * Math.PI.toFloat() / 180f
+                val sx = center.x + kotlin.math.cos(a) * s * .70f
+                val sy = center.y + kotlin.math.sin(a) * s * .70f
+                drawLine(color, Offset(sx - s * .08f, sy), Offset(sx + s * .08f, sy), strokeWidth = thin.width, cap = StrokeCap.Round)
+                drawLine(color, Offset(sx, sy - s * .08f), Offset(sx, sy + s * .08f), strokeWidth = thin.width, cap = StrokeCap.Round)
+            }
+        }
     }
 }

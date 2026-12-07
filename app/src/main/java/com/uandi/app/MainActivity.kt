@@ -48,6 +48,15 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -223,7 +232,10 @@ private fun HomeScreen(papers: List<Paper>, paletteIndex: Int, onNew: () -> Unit
 @Composable
 private fun PaperEditor(initial: Paper, onClose: () -> Unit, onSave: (Paper) -> Unit, onThemes: () -> Unit) {
     var title by remember(initial.id) { mutableStateOf(initial.title) }
-    var body by remember(initial.id) { mutableStateOf(initial.body) }
+    var bodyField by remember(initial.id) { mutableStateOf(TextFieldValue(initial.body)) }
+    val body = bodyField.text
+    var showTextStyles by remember { mutableStateOf(false) }
+    var bodyStyle by remember(initial.id) { mutableStateOf("Normal") }
     var paletteIndex by remember(initial.id, initial.palette) { mutableIntStateOf(initial.palette.coerceIn(palettes.indices)) }
     var drawing by remember { mutableStateOf(false) }
     var strokes by remember { mutableStateOf(listOf<InkStroke>()) }
@@ -273,7 +285,7 @@ private fun PaperEditor(initial: Paper, onClose: () -> Unit, onSave: (Paper) -> 
                     value = body, onValueChange = { body = it }, modifier = Modifier.fillMaxWidth().weight(1f),
                     textStyle = TextStyle(fontSize = 17.sp, lineHeight = 29.sp, color = t.ink),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    decorationBox = { inner -> Box { if (body.isEmpty()) Text("Start writing…", fontSize = 17.sp, color = t.ink.copy(alpha = .32f)); inner() } }
+                    decorationBox = { inner -> Box { if (body.isEmpty()) Text("", fontSize = 17.sp, color = t.ink.copy(alpha = .32f)); inner() } }
                 )
             } else {
                 Text("BRUSH", fontSize = 10.sp, letterSpacing = 1.6.sp, color = t.ink.copy(alpha = .55f), fontWeight = FontWeight.Bold)

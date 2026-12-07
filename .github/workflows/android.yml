@@ -34,7 +34,7 @@ jobs:
           } > signing-credentials.txt
       - name: Build signed release APK
         env:
-          SIGNING_STORE_FILE: release-signing.jks
+          SIGNING_STORE_FILE: ${{ github.workspace }}/release-signing.jks
           SIGNING_STORE_PASSWORD: ${{ env.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_PASSWORD: ${{ env.SIGNING_KEY_PASSWORD }}
           SIGNING_KEY_ALIAS: uandi-release

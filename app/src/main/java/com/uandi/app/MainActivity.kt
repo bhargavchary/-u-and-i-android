@@ -130,6 +130,7 @@ private fun UAndIApp(context: Context) {
                         val updated = listOf(paper) + papers.filterNot { it.id == paper.id }
                         papers = updated
                         savePapers(context, updated)
+                        UAndIWidgetProvider.refreshAll(context)
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         viewing = paper
                         editing = null
@@ -150,7 +151,7 @@ private fun UAndIApp(context: Context) {
                     onNew = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); editing = Paper(UUID.randomUUID().toString(), "", "", selectedPalette) },
                     onOpen = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); viewing = it },
                     onThemes = { showThemes = true },
-                    onDelete = { p -> val updated = papers.filterNot { it.id == p.id }; papers = updated; savePapers(context, updated); haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+                    onDelete = { p -> val updated = papers.filterNot { it.id == p.id }; papers = updated; savePapers(context, updated); UAndIWidgetProvider.refreshAll(context); haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
                 )
             }
         }

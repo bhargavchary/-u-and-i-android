@@ -270,7 +270,9 @@ private fun PaperViewer(paper: Paper, paletteIndex: Int, onBack: () -> Unit, onE
             }
             if (strokes.isNotEmpty()) {
                 if (paper.body.isNotBlank()) Spacer(Modifier.height(18.dp))
-                Canvas(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(min = 220.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = .75f))) {
+                Canvas(Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(8.dp))
+                    .background(Color.White.copy(alpha = .82f))
+                    .border(1.dp, paperTheme.accent.copy(alpha = .20f), RoundedCornerShape(8.dp))) {
                     strokes.forEach { stroke ->
                         if (stroke.points.size > 1) {
                             val path = Path().apply {

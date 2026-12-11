@@ -15,6 +15,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -259,7 +261,7 @@ private fun PaperViewer(paper: Paper, paletteIndex: Int, onBack: () -> Unit, onE
             }
         }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 22.dp)) {
+        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 22.dp).verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(18.dp))
             Text(paper.title.ifBlank { "Untitled paper" }, fontSize = 27.sp, fontWeight = FontWeight.SemiBold, color = paperTheme.ink, lineHeight = 34.sp)
             Spacer(Modifier.height(16.dp))
